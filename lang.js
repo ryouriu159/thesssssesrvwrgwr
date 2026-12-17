@@ -15,7 +15,7 @@ const TRANSLATIONS = {
     // English
     en: {
         // Game Title
-        gameTitle: "subject research",
+        gameTitle: "3D Chess",
         
         // Players
         white: "White",
@@ -206,7 +206,7 @@ const TRANSLATIONS = {
     // Japanese
     ja: {
         // Game Title
-        gameTitle: "課題研究",
+        gameTitle: "3Dチェス",
         
         // Players
         white: "白",

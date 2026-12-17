@@ -3,12 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Chess - Grandmaster's Arena</title>
+    <title>3D Chess</title>
     <link rel="stylesheet" href="style.css">
-    <!-- Google Fonts - Distinctive typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Raleway:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="simple.css">
 </head>
 <body>
     <!-- Three.js Canvas Container -->
@@ -16,59 +13,98 @@
     
     <!-- Game UI Overlay -->
     <div id="ui-overlay">
-        <!-- Header with Game Title -->
-        <header class="game-header">
-            <h1 class="game-title">
-                <span class="title-crown">♔</span>
-                <span data-i18n="gameTitle">Grandmaster's Arena</span>
-                <span class="title-crown">♚</span>
-            </h1>
-        </header>
-        
-        <!-- Player Info Panels -->
-        <div class="player-panel player-white">
-            <div class="player-avatar">♔</div>
-            <div class="player-info">
-                <span class="player-name" data-i18n="white">White</span>
-                <span class="player-status" id="white-status" data-i18n="yourTurn">Your Turn</span>
+        <!-- Side Panel (simple layout) -->
+        <aside class="side-panel" id="side-panel">
+            <header class="game-header">
+                <h1 class="game-title"><span data-i18n="gameTitle">3D Chess</span></h1>
+                <button class="control-btn sp-lang" id="btn-lang" title="Language">
+                    <span class="btn-icon" id="lang-icon"></span>
+                    <span class="btn-text" id="lang-text">EN</span>
+                </button>
+            </header>
+
+            <div class="player-panel player-black">
+                <div class="player-avatar">♚</div>
+                <div class="player-info">
+                    <span class="player-name" data-i18n="black">Black</span>
+                    <span class="player-status" id="black-status" data-i18n="waiting">Waiting</span>
+                </div>
+                <div class="chess-clock" id="black-clock">
+                    <span class="clock-time">10:00</span>
+                </div>
+                <div class="captured-pieces" id="black-captured"></div>
             </div>
-            <div class="chess-clock" id="white-clock">
-                <span class="clock-time">10:00</span>
+
+            <div class="sp-status-row">
+                <div class="status-display" id="game-status">
+                    <div class="status-text" data-i18n="whiteToMove">White to move</div>
+                </div>
+                <div class="ai-thinking-indicator" id="ai-thinking">
+                    <div class="spinner"></div>
+                    <span data-i18n="aiThinking">AI Thinking...</span>
+                </div>
             </div>
-            <div class="captured-pieces" id="white-captured"></div>
-        </div>
-        
-        <div class="player-panel player-black">
-            <div class="player-avatar">♚</div>
-            <div class="player-info">
-                <span class="player-name" data-i18n="black">Black</span>
-                <span class="player-status" id="black-status" data-i18n="waiting">Waiting</span>
+
+            <div class="player-panel player-white">
+                <div class="player-avatar">♔</div>
+                <div class="player-info">
+                    <span class="player-name" data-i18n="white">White</span>
+                    <span class="player-status" id="white-status" data-i18n="yourTurn">Your Turn</span>
+                </div>
+                <div class="chess-clock" id="white-clock">
+                    <span class="clock-time">10:00</span>
+                </div>
+                <div class="captured-pieces" id="white-captured"></div>
             </div>
-            <div class="chess-clock" id="black-clock">
-                <span class="clock-time">10:00</span>
+
+            <div class="eval-bar-container" id="eval-bar-container">
+                <span class="eval-label" data-i18n="evaluation">EVAL</span>
+                <div class="eval-bar-wrapper">
+                    <div class="eval-bar-track">
+                        <div class="eval-bar-white" id="eval-bar-white" style="width: 50%;"></div>
+                        <div class="eval-bar-black"></div>
+                    </div>
+                    <div class="eval-bar-center"></div>
+                </div>
+                <span class="eval-value" id="eval-value">0.00</span>
             </div>
-            <div class="captured-pieces" id="black-captured"></div>
-        </div>
-        
-        <!-- Game Status Display -->
-        <div class="status-display" id="game-status">
-            <div class="status-text" data-i18n="whiteToMove">White to move</div>
-        </div>
-        
-        <!-- AI Thinking Indicator -->
-        <div class="ai-thinking-indicator" id="ai-thinking">
-            <div class="spinner"></div>
-            <span data-i18n="aiThinking">AI Thinking...</span>
-        </div>
-        
-        <!-- Move History Panel -->
-        <div class="move-history-panel" id="move-history-panel">
-            <h3 class="panel-title" data-i18n="moveHistory">Move History</h3>
-            <div class="move-list" id="move-list"></div>
-        </div>
-        
-        <!-- 2D Minimap -->
-        <div class="minimap-panel" id="minimap-panel">
+
+            <div class="move-history-panel" id="move-history-panel">
+                <h3 class="panel-title" data-i18n="moveHistory">Move History</h3>
+                <div class="move-list" id="move-list"></div>
+            </div>
+
+            <div class="replay-controls" id="replay-controls">
+                <button class="replay-btn" id="replay-start" title="Go to start">⏮</button>
+                <button class="replay-btn" id="replay-prev" title="Previous move">◀</button>
+                <span class="replay-position" id="replay-position">0/0</span>
+                <button class="replay-btn" id="replay-next" title="Next move">▶</button>
+                <button class="replay-btn" id="replay-end" title="Go to end">⏭</button>
+                <button class="replay-btn replay-exit" id="replay-exit" title="Exit replay" data-i18n="exitReplay">Exit</button>
+            </div>
+
+            <div class="control-panel">
+                <button class="control-btn sp-primary" id="btn-new-game" title="New Game">
+                    <span class="btn-text" data-i18n="newGame">New Game</span>
+                </button>
+                <button class="control-btn" id="btn-ai" title="AI Mode">
+                    <span class="btn-icon" id="ai-icon"></span>
+                    <span class="btn-text" data-i18n="vsAI">vs AI</span>
+                </button>
+                <button class="control-btn" id="btn-undo" title="Undo Move">
+                    <span class="btn-text" data-i18n="undo">Undo</span>
+                </button>
+                <button class="control-btn" id="btn-flip" title="Flip Board">
+                    <span class="btn-text" data-i18n="flip">Flip</span>
+                </button>
+                <button class="control-btn sp-wide" id="btn-settings" title="Settings">
+                    <span class="btn-text" data-i18n="settings">Settings</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 2D Minimap (hidden by default; can be enabled in Settings) -->
+        <div class="minimap-panel hidden" id="minimap-panel">
             <h3 class="panel-title" data-i18n="minimap">Minimap</h3>
             <div id="chessboard-2d" class="chessboard-2d"></div>
             <div class="minimap-turn-indicator">
@@ -76,61 +112,10 @@
                 <span class="turn-text" id="turn-text" data-i18n="whiteToMove">White to move</span>
             </div>
         </div>
-        
+
         <!-- Toast Notifications Container -->
         <div class="toast-container" id="toast-container"></div>
-        
-        <!-- Evaluation Bar -->
-        <div class="eval-bar-container" id="eval-bar-container">
-            <span class="eval-label" data-i18n="evaluation">EVAL</span>
-            <div class="eval-bar-wrapper">
-                <div class="eval-bar-track">
-                    <div class="eval-bar-white" id="eval-bar-white" style="height: 50%;"></div>
-                    <div class="eval-bar-black"></div>
-                </div>
-                <div class="eval-bar-center"></div>
-            </div>
-            <span class="eval-value" id="eval-value">0.00</span>
-        </div>
-        
-        <!-- Control Buttons (Simplified) -->
-        <div class="control-panel">
-            <button class="control-btn" id="btn-lang" title="Language">
-                <span class="btn-icon" id="lang-icon">🇺🇸</span>
-                <span class="btn-text" id="lang-text">EN</span>
-            </button>
-            <button class="control-btn" id="btn-settings" title="Settings">
-                <span class="btn-icon">⚙️</span>
-                <span class="btn-text" data-i18n="settings">Settings</span>
-            </button>
-            <button class="control-btn" id="btn-ai" title="AI Mode">
-                <span class="btn-icon" id="ai-icon"> </span>
-                <span class="btn-text" data-i18n="vsAI">vs AI</span>
-            </button>
-            <button class="control-btn" id="btn-new-game" title="New Game">
-                <span class="btn-icon">↻</span>
-                <span class="btn-text" data-i18n="newGame">New Game</span>
-            </button>
-            <button class="control-btn" id="btn-undo" title="Undo Move">
-                <span class="btn-icon">↩</span>
-                <span class="btn-text" data-i18n="undo">Undo</span>
-            </button>
-            <button class="control-btn" id="btn-flip" title="Flip Board">
-                <span class="btn-icon">⇅</span>
-                <span class="btn-text" data-i18n="flip">Flip</span>
-            </button>
-        </div>
-        
-        <!-- Replay Controls -->
-        <div class="replay-controls" id="replay-controls">
-            <button class="replay-btn" id="replay-start" title="Go to start">⏮</button>
-            <button class="replay-btn" id="replay-prev" title="Previous move">◀</button>
-            <span class="replay-position" id="replay-position">0/0</span>
-            <button class="replay-btn" id="replay-next" title="Next move">▶</button>
-            <button class="replay-btn" id="replay-end" title="Go to end">⏭</button>
-            <button class="replay-btn replay-exit" id="replay-exit" title="Exit replay" data-i18n="exitReplay">Exit</button>
-        </div>
-        
+
         <!-- Settings Dialog -->
         <div class="settings-dialog" id="settings-dialog">
             <div class="settings-dialog-content">
@@ -258,7 +243,7 @@
                     <div class="settings-section-title" data-i18n="interface">Interface</div>
                     <div class="settings-row">
                         <span class="settings-row-label" data-i18n="showMinimap">Show Minimap</span>
-                        <div class="toggle-switch active" id="minimap-toggle"></div>
+                        <div class="toggle-switch" id="minimap-toggle"></div>
                     </div>
                     <div class="settings-row">
                         <span class="settings-row-label" data-i18n="showEvalBar">Show Evaluation Bar</span>

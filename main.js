@@ -4890,6 +4890,9 @@ class GameManager {
         this.controls.maxPolarAngle = Math.PI / 2.2;
         this.controls.target.set(0, 0, 0);
         
+        // Keep the board centered in the area not covered by the side panel
+        this.updateViewOffset();
+        
         // Post-processing
         this.composer = new EffectComposer(this.renderer);
         
@@ -5626,6 +5629,34 @@ class GameManager {
     }
     
     /**
+     * Shift the rendered view so the board is centered in the free area
+     * next to the side panel (right side on wide screens, bottom on narrow ones).
+     * Raycasting stays correct because setViewOffset is part of the projection.
+     */
+    updateViewOffset() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const panel = document.getElementById('side-panel');
+        let offsetX = 0;
+        let offsetY = 0;
+        if (panel && getComputedStyle(panel).display !== 'none') {
+            const rect = panel.getBoundingClientRect();
+            if (width > 900) {
+                offsetX = rect.width / 2;
+            } else {
+                offsetY = rect.height / 2;
+            }
+        }
+        this.camera.setViewOffset(width, height, offsetX, offsetY, width, height);
+        // On tall/narrow free areas (phones), zoom out so the whole board fits
+        const freeWidth = width - offsetX * 2;
+        const freeHeight = height - offsetY * 2;
+        const freeAspect = freeWidth / Math.max(1, freeHeight);
+        this.camera.zoom = Math.min(1, freeAspect / 1.25);
+        this.camera.updateProjectionMatrix();
+    }
+    
+    /**
      * Handle window resize
      */
     onResize() {
@@ -5633,7 +5664,7 @@ class GameManager {
         const height = window.innerHeight;
         
         this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
+        this.updateViewOffset();
         
         this.renderer.setSize(width, height);
         this.composer.setSize(width, height);
@@ -7734,7 +7765,7 @@ class GameManager {
             evalValue.classList.toggle('negative', cp < 0);
         }
         
-        evalBar.style.height = `${percentage}%`;
+        evalBar.style.width = `${percentage}%`;
         evalValue.textContent = displayValue;
     }
     
