@@ -200,7 +200,33 @@ const TRANSLATIONS = {
         // Game Log
         gameLog: "Game Log",
         reviewGame: "Review",
-        gameOver: "Game Over"
+        gameOver: "Game Over",
+        
+        // Research
+        about: "About this research",
+        verify: "Rule check (perft)",
+        aboutTitle: "About this research",
+        aboutP1: "This game is the outcome of the FY2025 project research \"Chess Game Using AI\" at the Department of Information and Communication, Yamagata Prefectural Tsuruoka Technical High School.",
+        aboutP2: "We first tried to build an AI stronger than Stockfish with AlphaZero-style deep reinforcement learning. Because the required computing power was far beyond what we had, we changed direction and built a 3D chess game with Stockfish, developed together with generative AI (vibe coding).",
+        aboutP3: "Stack: Three.js (3D rendering) · Stockfish.js (WebAssembly) running asynchronously in a Web Worker · our own rule engine (ChessEngine).",
+        aboutP4: "Conclusion: generative AI can write most of the code, but design decisions, finding the cause of complex bugs, and understanding and verifying the code remain the human's job.",
+        aboutP5: "Updates after publication (Dec 2026): fixed the board being mirrored left-to-right, fixed castling-right and undo bugs found by perft, added board coordinates, AI search statistics and this rule check.",
+        verifyTitle: "Rule check (perft)",
+        verifyDesc: "Perft counts every legal move sequence from a position up to a given depth. It is the standard way to check a chess move generator: if any count differs from the reference, castling, en passant, promotion or check handling is wrong. Reference values: Chess Programming Wiki \"Perft Results\". The test runs in a Web Worker, so the board stays responsive.",
+        verifyRun: "Run check",
+        verifyRunning: "Running...",
+        verifyPassed: "passed",
+        verifyNodes: "nodes",
+        verifyError: "The check could not be run in this browser.",
+        verifyColPos: "Position",
+        verifyColDepth: "Depth",
+        verifyColExpected: "Reference",
+        verifyColResult: "Result",
+        verifyColTime: "Time",
+        aiSearch: "AI search",
+        statDepth: "depth",
+        statSeconds: "s",
+        statNps: "nodes/s"
     },
     
     // Japanese
@@ -391,7 +417,33 @@ const TRANSLATIONS = {
         // Game Log
         gameLog: "ゲームログ",
         reviewGame: "振り返り",
-        gameOver: "ゲーム終了"
+        gameOver: "ゲーム終了",
+        
+        // Research
+        about: "研究について",
+        verify: "ルール検証（perft）",
+        aboutTitle: "研究について",
+        aboutP1: "このゲームは、山形県立鶴岡工業高等学校 情報通信科の令和7年度課題研究「AIを用いたチェスゲーム」の成果物です。",
+        aboutP2: "研究ではまず、AlphaZero方式の深層強化学習でStockfishを超えるAIの開発に挑戦しました。必要な計算資源が手元の環境を大きく上回ることが分かったため方針を転換し、Stockfishを組み込んだ3Dチェスゲームを、生成AIとの協働（Vibe Coding）で開発しました。",
+        aboutP3: "構成：Three.js（3D描画）／Stockfish.js（WebAssembly）をWeb Workerで非同期に実行／ルール判定は独自実装（ChessEngine）",
+        aboutP4: "結論：生成AIはコード生成の大部分を担えるが、設計判断、複雑な不具合の原因特定、コードの理解と検証は人間が担う必要がある。",
+        aboutP5: "公開後の改良（2026年12月）：盤の左右反転を修正／perftで見つかったキャスリング権と「1手戻す」の不具合を修正／盤の座標表示、AIの探索統計、このルール検証機能を追加",
+        verifyTitle: "ルール検証（perft）",
+        verifyDesc: "perftは、ある局面から指定した深さまでの合法手の組み合わせをすべて数えるテストです。チェスプログラムの合法手生成が正しいかを確かめる標準的な方法で、基準値と1つでも違えば、キャスリング・アンパッサン・プロモーション・王手の処理のどこかに誤りがあります。基準値：Chess Programming Wiki「Perft Results」。検証はWeb Worker上で行うため、実行中も画面は固まりません。",
+        verifyRun: "検証を実行",
+        verifyRunning: "実行中…",
+        verifyPassed: "件 合格",
+        verifyNodes: "局面",
+        verifyError: "このブラウザでは検証を実行できませんでした。",
+        verifyColPos: "局面",
+        verifyColDepth: "深さ",
+        verifyColExpected: "基準値",
+        verifyColResult: "結果",
+        verifyColTime: "時間",
+        aiSearch: "AIの探索",
+        statDepth: "深さ",
+        statSeconds: "秒",
+        statNps: "局面/秒"
     }
 };
 

@@ -526,6 +526,8 @@ body {
     .side-panel .eval-bar-container { order: 4; }
     .side-panel .replay-controls { order: 5; }
     .side-panel .control-panel { order: 6; }
+    .side-panel .ai-stats { order: 4; grid-column: 1 / -1; }
+    .side-panel .sp-links { order: 7; grid-column: 1 / -1; }
 
     .side-panel .player-panel {
         grid-template-columns: 28px 1fr auto;
@@ -573,3 +575,194 @@ body {
         font-size: 0.95rem;
     }
 }
+
+/* ---------- AI search statistics ---------- */
+.side-panel .ai-stats {
+    display: none;
+    font-size: 0.72rem;
+    color: var(--sp-muted);
+    font-variant-numeric: tabular-nums;
+    margin-top: -4px;
+}
+
+.side-panel .ai-stats.visible {
+    display: block;
+}
+
+/* ---------- Research links ---------- */
+.side-panel .sp-links {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 2px;
+}
+
+.sp-link {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    color: var(--sp-muted);
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: #4a4f57;
+    cursor: pointer;
+}
+
+.sp-link:hover {
+    color: var(--sp-text);
+}
+
+/* ---------- Modal dialogs ---------- */
+.sp-modal {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 2000;
+}
+
+.sp-modal.active {
+    display: flex;
+}
+
+.sp-modal-card {
+    width: min(560px, 100%);
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--sp-bg);
+    border: 1px solid var(--sp-border);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    color: var(--sp-text);
+}
+
+.sp-modal-wide {
+    width: min(720px, 100%);
+}
+
+.sp-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--sp-border);
+}
+
+.sp-modal-head h3 {
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.sp-modal-close {
+    width: 32px;
+    height: 32px;
+    background: none;
+    border: 1px solid var(--sp-border);
+    border-radius: 6px;
+    color: var(--sp-muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.sp-modal-close:hover {
+    color: var(--sp-text);
+}
+
+.sp-modal-body {
+    padding: 16px 20px 20px;
+    overflow-y: auto;
+    font-size: 0.875rem;
+    line-height: 1.75;
+}
+
+.sp-modal-body p + p {
+    margin-top: 10px;
+}
+
+.sp-modal-body .sp-note {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--sp-border);
+    color: var(--sp-muted);
+    font-size: 0.8rem;
+}
+
+.verify-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 14px 0 12px;
+}
+
+.verify-actions .control-btn {
+    flex-direction: row;
+    height: 38px;
+    padding: 0 18px;
+    background: var(--sp-accent);
+    border: 1px solid var(--sp-accent);
+    border-radius: 6px;
+    color: #1a1407;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.verify-actions .control-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.verify-summary {
+    font-size: 0.8rem;
+    color: var(--sp-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.verify-summary.all-ok {
+    color: #9bd39b;
+}
+
+.verify-table-wrap {
+    border: 1px solid var(--sp-border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.verify-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.verify-table th,
+.verify-table td {
+    padding: 6px 10px;
+    text-align: right;
+    border-bottom: 1px solid #1f2329;
+}
+
+.verify-table th:first-child,
+.verify-table td:first-child {
+    text-align: left;
+}
+
+.verify-table th {
+    background: var(--sp-surface);
+    color: var(--sp-muted);
+    font-weight: 600;
+}
+
+.verify-table tr:last-child td {
+    border-bottom: none;
+}
+
+.v-ok { color: #9bd39b; }
+.v-ng { color: #f08a83; font-weight: 700; }
+.v-pending { color: var(--sp-muted); }

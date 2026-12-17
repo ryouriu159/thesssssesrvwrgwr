@@ -2516,8 +2516,14 @@ class ChessEngine {
                 if (!this.isInCheck(color)) {
                     const baseRow = color === 'w' ? 0 : 7;
                     
+                    const rookAt = (c) => {
+                        const p = this.board[baseRow][c];
+                        return p && p.type === 'r' && p.color === color;
+                    };
+                    const kingOnHome = row === baseRow && col === 4;
+                    
                     // King side
-                    if (this.castlingRights[color].kingSide) {
+                    if (kingOnHome && this.castlingRights[color].kingSide && rookAt(7)) {
                         if (!this.board[baseRow][5] && !this.board[baseRow][6]) {
                             if (!this.isSquareAttacked(baseRow, 5, enemyColor) &&
                                 !this.isSquareAttacked(baseRow, 6, enemyColor)) {
@@ -2527,7 +2533,7 @@ class ChessEngine {
                     }
                     
                     // Queen side
-                    if (this.castlingRights[color].queenSide) {
+                    if (kingOnHome && this.castlingRights[color].queenSide && rookAt(0)) {
                         if (!this.board[baseRow][1] && !this.board[baseRow][2] && !this.board[baseRow][3]) {
                             if (!this.isSquareAttacked(baseRow, 2, enemyColor) &&
                                 !this.isSquareAttacked(baseRow, 3, enemyColor)) {
@@ -2624,15 +2630,27 @@ class ChessEngine {
      * Make a move on the board
      * @returns {object} Move result with captured piece info
      */
-    makeMove(fromRow, fromCol, toRow, toCol, promotionPiece = 'q') {
+    makeMove(fromRow, fromCol, toRow, toCol, promotionPiece = 'q', validatedMove = null) {
         const piece = this.board[fromRow][fromCol];
         if (!piece) return null;
         
-        const legalMoves = this.getLegalMoves(fromRow, fromCol);
-        const move = legalMoves.find(m => m.row === toRow && m.col === toCol);
+        const move = validatedMove ||
+            this.getLegalMoves(fromRow, fromCol).find(m => m.row === toRow && m.col === toCol);
         if (!move) return null;
         
+        // Snapshot of the state that a move can change, so undoMove can restore it exactly
+        const prevState = {
+            castlingRights: {
+                w: { ...this.castlingRights.w },
+                b: { ...this.castlingRights.b }
+            },
+            enPassantTarget: this.enPassantTarget ? { ...this.enPassantTarget } : null,
+            halfMoveClock: this.halfMoveClock,
+            fullMoveNumber: this.fullMoveNumber
+        };
+        
         const result = {
+            prevState,
             from: { row: fromRow, col: fromCol },
             to: { row: toRow, col: toCol },
             piece: piece,
@@ -2656,6 +2674,13 @@ class ChessEngine {
         if (captured) {
             result.captured = captured;
             this.capturedPieces[piece.color].push(captured);
+            
+            // Capturing a rook on its original corner removes that castling right
+            if (captured.type === 'r' && move.special !== 'enPassant') {
+                const enemyBase = captured.color === 'w' ? 0 : 7;
+                if (toRow === enemyBase && toCol === 0) this.castlingRights[captured.color].queenSide = false;
+                if (toRow === enemyBase && toCol === 7) this.castlingRights[captured.color].kingSide = false;
+            }
         }
         
         // Move piece
@@ -2698,8 +2723,10 @@ class ChessEngine {
             this.enPassantTarget = null;
         }
         
-        // Generate notation
-        result.notation = this._generateNotation(fromRow, fromCol, toRow, toCol, piece, captured, move.special, promotionPiece);
+        // Generate notation (skipped during rule verification for speed)
+        if (!this._fastMode) {
+            result.notation = this._generateNotation(fromRow, fromCol, toRow, toCol, piece, captured, move.special, promotionPiece);
+        }
         
         // Update half-move clock
         if (piece.type === 'p' || captured) {
@@ -2713,6 +2740,11 @@ class ChessEngine {
             this.fullMoveNumber++;
         }
         this.currentPlayer = this.currentPlayer === 'w' ? 'b' : 'w';
+        
+        if (this._fastMode) {
+            this.moveHistory.push(result);
+            return result;
+        }
         
         // Check for check/checkmate/stalemate
         this.isCheck = this.isInCheck();
@@ -2822,6 +2854,83 @@ class ChessEngine {
     }
     
     /**
+     * Load a position from a FEN string (used by rule verification)
+     */
+    loadFEN(fen) {
+        const parts = fen.trim().split(/\s+/);
+        const rows = parts[0].split('/');
+        if (rows.length !== 8) throw new Error('Invalid FEN: ' + fen);
+        this.reset();
+        this.board = Array(8).fill(null).map(() => Array(8).fill(null));
+        for (let i = 0; i < 8; i++) {
+            const row = 7 - i;
+            let col = 0;
+            for (const ch of rows[i]) {
+                if (/\d/.test(ch)) {
+                    col += parseInt(ch, 10);
+                } else {
+                    const color = ch === ch.toUpperCase() ? 'w' : 'b';
+                    this.board[row][col] = { type: ch.toLowerCase(), color };
+                    col++;
+                }
+            }
+        }
+        this.currentPlayer = parts[1] === 'b' ? 'b' : 'w';
+        const castling = parts[2] || '-';
+        this.castlingRights = {
+            w: { kingSide: castling.includes('K'), queenSide: castling.includes('Q') },
+            b: { kingSide: castling.includes('k'), queenSide: castling.includes('q') }
+        };
+        const ep = parts[3] || '-';
+        this.enPassantTarget = ep !== '-'
+            ? { row: parseInt(ep[1], 10) - 1, col: 'abcdefgh'.indexOf(ep[0]) }
+            : null;
+        this.halfMoveClock = parseInt(parts[4] || '0', 10);
+        this.fullMoveNumber = parseInt(parts[5] || '1', 10);
+        this.isCheck = this.isInCheck();
+    }
+    
+    /**
+     * All legal moves for the side to move, with promotions expanded to Q/R/B/N
+     */
+    getAllLegalMovesExpanded() {
+        const list = [];
+        for (let row = 0; row < 8; row++) {
+            for (let col = 0; col < 8; col++) {
+                const piece = this.board[row][col];
+                if (!piece || piece.color !== this.currentPlayer) continue;
+                for (const move of this.getLegalMoves(row, col)) {
+                    if (move.special === 'promotion') {
+                        for (const promo of ['q', 'r', 'b', 'n']) {
+                            list.push({ fromRow: row, fromCol: col, move, promo });
+                        }
+                    } else {
+                        list.push({ fromRow: row, fromCol: col, move, promo: 'q' });
+                    }
+                }
+            }
+        }
+        return list;
+    }
+    
+    /**
+     * Perft: count leaf nodes of the legal move tree to the given depth.
+     * Comparing with published reference values verifies the move generator.
+     */
+    perft(depth) {
+        if (depth === 0) return 1;
+        const moves = this.getAllLegalMovesExpanded();
+        if (depth === 1) return moves.length;
+        let nodes = 0;
+        for (const m of moves) {
+            this.makeMove(m.fromRow, m.fromCol, m.move.row, m.move.col, m.promo, m.move);
+            nodes += this.perft(depth - 1);
+            this.undoMove();
+        }
+        return nodes;
+    }
+    
+    /**
      * Undo the last move
      */
     undoMove() {
@@ -2883,10 +2992,25 @@ class ChessEngine {
             this.fullMoveNumber--;
         }
         
+        // Restore castling rights, en passant square and clocks exactly as they were
+        if (lastMove.prevState) {
+            this.castlingRights = {
+                w: { ...lastMove.prevState.castlingRights.w },
+                b: { ...lastMove.prevState.castlingRights.b }
+            };
+            this.enPassantTarget = lastMove.prevState.enPassantTarget
+                ? { ...lastMove.prevState.enPassantTarget } : null;
+            this.halfMoveClock = lastMove.prevState.halfMoveClock;
+            this.fullMoveNumber = lastMove.prevState.fullMoveNumber;
+        }
+        
+        if (this._fastMode) return lastMove;
+        
         // Reset game state
         this.isCheck = this.isInCheck();
         this.isCheckmate = false;
         this.isStalemate = false;
+        this.isDraw = false;
         
         return lastMove;
     }
@@ -4618,8 +4742,71 @@ class BoardManager {
         this.highlights = [];
         
         this._createBoard();
+        this._createCoordinateLabels();
         this.scene.add(this.boardGroup);
         this.scene.add(this.highlightGroup);
+    }
+    
+    /**
+     * Create a-h / 1-8 labels on the board border
+     */
+    _createCoordinateLabels() {
+        this.coordinateLabels = [];
+        const size = CONFIG.SQUARE_SIZE;
+        const edge = 4 * size + 0.15;
+        const makeLabel = (text) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#c9c6bf';
+            ctx.font = '600 40px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 32, 34);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            const material = new THREE.MeshBasicMaterial({
+                map: texture,
+                transparent: true,
+                depthWrite: false,
+                toneMapped: false
+            });
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), material);
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.position.y = 0.006;
+            mesh.renderOrder = 2;
+            this.boardGroup.add(mesh);
+            return mesh;
+        };
+        for (let col = 0; col < 8; col++) {
+            const mesh = makeLabel('abcdefgh'[col]);
+            this.coordinateLabels.push({ mesh, type: 'file', index: col });
+        }
+        for (let row = 0; row < 8; row++) {
+            const mesh = makeLabel(String(row + 1));
+            this.coordinateLabels.push({ mesh, type: 'rank', index: row });
+        }
+        this.setLabelsFlipped(false, edge);
+    }
+    
+    /**
+     * Place the labels along the edges nearest the viewer and turn them to face the viewer
+     */
+    setLabelsFlipped(flipped, edge = 4 * CONFIG.SQUARE_SIZE + 0.15) {
+        if (!this.coordinateLabels) return;
+        const size = CONFIG.SQUARE_SIZE;
+        const sign = flipped ? -1 : 1;
+        for (const label of this.coordinateLabels) {
+            if (label.type === 'file') {
+                label.mesh.position.x = (label.index - 3.5) * size;
+                label.mesh.position.z = sign * edge;
+            } else {
+                label.mesh.position.x = -sign * edge;
+                label.mesh.position.z = (3.5 - label.index) * size;
+            }
+            label.mesh.rotation.z = flipped ? Math.PI : 0;
+        }
     }
     
     /**
@@ -4665,7 +4852,7 @@ class BoardManager {
                 
                 const square = new THREE.Mesh(squareGeometry, material);
                 square.position.set(
-                    (3.5 - col) * size,  // Match boardToWorld
+                    (col - 3.5) * size,  // Match boardToWorld
                     0.025,
                     (3.5 - row) * size   // Match boardToWorld
                 );
@@ -4689,7 +4876,7 @@ class BoardManager {
                     this.materialFactory.get('highlightSelect').clone()
                 );
                 highlight.position.set(
-                    (3.5 - col) * size,  // Match boardToWorld
+                    (col - 3.5) * size,  // Match boardToWorld
                     0.06,
                     (3.5 - row) * size   // Match boardToWorld
                 );
@@ -4753,7 +4940,7 @@ class BoardManager {
      */
     boardToWorld(row, col) {
         return new THREE.Vector3(
-            (3.5 - col) * CONFIG.SQUARE_SIZE,  // Flip X so a-file is on left from white's view
+            (col - 3.5) * CONFIG.SQUARE_SIZE,  // a-file on the left from white's view (camera looks toward -z, so +x is right)
             0,
             (3.5 - row) * CONFIG.SQUARE_SIZE   // Flip Z so white is at front (camera side)
         );
@@ -4773,7 +4960,7 @@ class BoardManager {
             if (intersect.object.userData.isChessPiece) {
                 // Find which square this piece is on
                 const pos = intersect.object.position;
-                const col = Math.round(3.5 - pos.x / CONFIG.SQUARE_SIZE);
+                const col = Math.round(pos.x / CONFIG.SQUARE_SIZE + 3.5);
                 const row = Math.round(3.5 - pos.z / CONFIG.SQUARE_SIZE);
                 return { row, col };
             }
@@ -4943,6 +5130,7 @@ class GameManager {
         
         // AI system
         this.ai = new StockfishAI();
+        this.ai.onSearchStats = (stats) => this.updateSearchStats(stats);
         this.aiInitialized = false;
         this.aiSelectedColor = 'w';
         this.aiSelectedDifficulty = 'medium';
@@ -5344,6 +5532,9 @@ class GameManager {
         
         // Settings Dialog
         document.getElementById('settings-close').addEventListener('click', () => this.hideSettingsDialog());
+        
+        // Research dialogs (about / rule verification)
+        this.setupResearchDialogs();
         
         // AI Dialog
         document.getElementById('ai-cancel').addEventListener('click', () => this.hideAIDialog());
@@ -6200,6 +6391,7 @@ class GameManager {
         // Reset camera if flipped
         if (this.isFlipped) {
             this.isFlipped = false;
+            this.boardManager.setLabelsFlipped(false);
             this.camera.position.set(
                 CONFIG.CAMERA_POSITION.x,
                 CONFIG.CAMERA_POSITION.y,
@@ -6282,10 +6474,153 @@ class GameManager {
     }
     
     /**
+     * Show the statistics of the last AI search in the side panel
+     */
+    updateSearchStats(stats) {
+        const el = document.getElementById('ai-stats');
+        if (!el) return;
+        const parts = [];
+        if (stats.depth !== undefined) parts.push(`${this.lang.t('statDepth')} ${stats.depth}`);
+        if (stats.elapsedMs !== undefined) parts.push(`${(stats.elapsedMs / 1000).toFixed(2)}${this.lang.t('statSeconds')}`);
+        if (stats.nps) {
+            const nps = stats.nps >= 1e6 ? (stats.nps / 1e6).toFixed(1) + 'M' : Math.round(stats.nps / 1e3) + 'k';
+            parts.push(`${nps} ${this.lang.t('statNps')}`);
+        }
+        el.textContent = `${this.lang.t('aiSearch')}: ${parts.join(' · ')}`;
+        el.classList.add('visible');
+    }
+    
+    /**
+     * Research dialogs (about / rule verification)
+     */
+    setupResearchDialogs() {
+        const open = (id) => document.getElementById(id)?.classList.add('active');
+        const close = (id) => document.getElementById(id)?.classList.remove('active');
+        document.getElementById('btn-about')?.addEventListener('click', () => open('about-dialog'));
+        document.getElementById('btn-verify')?.addEventListener('click', () => {
+            open('verify-dialog');
+            this.renderVerifyTable();
+        });
+        document.querySelectorAll('[data-close-modal]').forEach(btn => {
+            btn.addEventListener('click', () => close(btn.dataset.closeModal));
+        });
+        document.querySelectorAll('.sp-modal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.remove('active');
+            });
+        });
+        document.getElementById('verify-run')?.addEventListener('click', () => this.runRuleVerification());
+    }
+    
+    /**
+     * Reference positions and node counts (Chess Programming Wiki "Perft Results")
+     */
+    getPerftSuite() {
+        return [
+            { name: 'Initial position', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', expected: [20, 400, 8902, 197281] },
+            { name: 'Kiwipete', fen: 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', expected: [48, 2039, 97862, 4085603] },
+            { name: 'Position 3', fen: '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1', expected: [14, 191, 2812, 43238] },
+            { name: 'Position 4', fen: 'r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1', expected: [6, 264, 9467, 422333] },
+            { name: 'Position 5', fen: 'rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8', expected: [44, 1486, 62379, 2103487] }
+        ];
+    }
+    
+    renderVerifyTable(results = {}) {
+        const body = document.getElementById('verify-body');
+        if (!body) return;
+        const fmt = (n) => n.toLocaleString('en-US');
+        let html = '';
+        this.getPerftSuite().forEach((pos, pi) => {
+            pos.expected.forEach((exp, di) => {
+                const key = `${pi}-${di + 1}`;
+                const r = results[key];
+                let resultCell = '<span class="v-pending">—</span>';
+                let timeCell = '';
+                if (r === 'running') {
+                    resultCell = '<span class="v-pending">…</span>';
+                } else if (r) {
+                    const ok = r.nodes === exp;
+                    resultCell = `<span class="${ok ? 'v-ok' : 'v-ng'}">${fmt(r.nodes)} ${ok ? '✓' : '✗'}</span>`;
+                    timeCell = `${r.ms.toFixed(0)} ms`;
+                }
+                html += `<tr><td>${di === 0 ? pos.name : ''}</td><td>${di + 1}</td><td>${fmt(exp)}</td><td>${resultCell}</td><td>${timeCell}</td></tr>`;
+            });
+        });
+        body.innerHTML = html;
+    }
+    
+    /**
+     * Run perft for every reference position in a Web Worker and compare with the reference counts
+     */
+    runRuleVerification() {
+        if (this._verifyWorker) return;
+        const button = document.getElementById('verify-run');
+        const summary = document.getElementById('verify-summary');
+        const suite = this.getPerftSuite();
+        const jobs = [];
+        suite.forEach((pos, pi) => pos.expected.forEach((exp, di) => jobs.push({ key: `${pi}-${di + 1}`, fen: pos.fen, depth: di + 1, expected: exp })));
+        
+        const workerSource = `${ChessEngine.toString()}
+self.onmessage = (e) => {
+    const { key, fen, depth } = e.data;
+    const engine = new ChessEngine();
+    engine.loadFEN(fen);
+    engine._fastMode = true;
+    const t0 = performance.now();
+    const nodes = engine.perft(depth);
+    self.postMessage({ key, nodes, ms: performance.now() - t0 });
+};`;
+        const url = URL.createObjectURL(new Blob([workerSource], { type: 'application/javascript' }));
+        const worker = new Worker(url);
+        this._verifyWorker = worker;
+        const results = {};
+        let index = 0, passed = 0, totalNodes = 0, totalMs = 0;
+        if (button) button.disabled = true;
+        if (summary) summary.textContent = this.lang.t('verifyRunning');
+        
+        const next = () => {
+            if (index >= jobs.length) {
+                worker.terminate();
+                URL.revokeObjectURL(url);
+                this._verifyWorker = null;
+                if (button) button.disabled = false;
+                const nps = totalMs > 0 ? Math.round(totalNodes / (totalMs / 1000)) : 0;
+                if (summary) {
+                    summary.textContent = `${passed} / ${jobs.length} ${this.lang.t('verifyPassed')} · ${totalNodes.toLocaleString('en-US')} ${this.lang.t('verifyNodes')} · ${(totalMs / 1000).toFixed(2)}${this.lang.t('statSeconds')} · ${nps.toLocaleString('en-US')} ${this.lang.t('statNps')}`;
+                    summary.classList.toggle('all-ok', passed === jobs.length);
+                }
+                return;
+            }
+            const job = jobs[index];
+            results[job.key] = 'running';
+            this.renderVerifyTable(results);
+            worker.postMessage(job);
+        };
+        worker.onmessage = (e) => {
+            const job = jobs[index];
+            results[e.data.key] = { nodes: e.data.nodes, ms: e.data.ms };
+            if (e.data.nodes === job.expected) passed++;
+            totalNodes += e.data.nodes;
+            totalMs += e.data.ms;
+            this.renderVerifyTable(results);
+            index++;
+            next();
+        };
+        worker.onerror = () => {
+            if (summary) summary.textContent = this.lang.t('verifyError');
+            worker.terminate();
+            this._verifyWorker = null;
+            if (button) button.disabled = false;
+        };
+        next();
+    }
+    
+    /**
      * Flip board view
      */
     flipBoard() {
         this.isFlipped = !this.isFlipped;
+        this.boardManager.setLabelsFlipped(this.isFlipped);
         
         const targetZ = this.isFlipped ? -CONFIG.CAMERA_POSITION.z : CONFIG.CAMERA_POSITION.z;
         

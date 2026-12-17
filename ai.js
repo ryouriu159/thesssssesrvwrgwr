@@ -18,6 +18,9 @@ class StockfishAI {
         this.onReady = null;
         this.onError = null;
         this.onEvaluation = null; // Callback for position evaluation
+        this.onSearchStats = null; // Callback with search statistics after each AI move
+        this._searchStart = 0;
+        this._lastSearchInfo = null;
         
         // AI Settings
         this.settings = {
@@ -119,6 +122,7 @@ class StockfishAI {
             // Only process bestmove if AI was actively thinking for a move
             if (this.isThinking) {
                 this.isThinking = false;
+                this._reportSearchStats();
                 const parts = message.split(' ');
                 const bestMove = parts[1];
                 
@@ -133,9 +137,47 @@ class StockfishAI {
             }
         }
         else if (message.startsWith('info') && message.includes('score')) {
+            if (this.isThinking) this._recordSearchInfo(message);
             // Parse evaluation from info string
             this._parseEvaluation(message);
         }
+    }
+    
+    /**
+     * Start measuring a search requested for an AI move
+     */
+    _beginSearchStats() {
+        this._searchStart = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        this._lastSearchInfo = null;
+    }
+    
+    /**
+     * Keep the latest depth / nodes / nps reported by the engine
+     */
+    _recordSearchInfo(message) {
+        const num = (key) => {
+            const m = message.match(new RegExp(`\\b${key} (\\d+)`));
+            return m ? parseInt(m[1], 10) : undefined;
+        };
+        const depth = num('depth');
+        if (depth === undefined) return;
+        this._lastSearchInfo = {
+            depth,
+            nodes: num('nodes'),
+            nps: num('nps')
+        };
+    }
+    
+    /**
+     * Report statistics of the finished search (depth, nodes, nps, wall-clock time)
+     */
+    _reportSearchStats() {
+        if (!this.onSearchStats) return;
+        const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        this.onSearchStats({
+            ...(this._lastSearchInfo || {}),
+            elapsedMs: Math.max(0, now - this._searchStart)
+        });
     }
     
     /**
@@ -230,6 +272,8 @@ class StockfishAI {
         
         this.isThinking = true;
         
+        this._beginSearchStats();
+        
         // Set position
         this._send(`position fen ${fen}`);
         
@@ -255,6 +299,8 @@ class StockfishAI {
         this.isEvaluating = false;
         this.isThinking = true;
         console.log('isThinking set to true for AI move');
+        
+        this._beginSearchStats();
         
         // Set position from start with moves
         if (moves.length > 0) {

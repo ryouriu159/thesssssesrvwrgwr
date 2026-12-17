@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>3D Chess</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="simple.css">
+    <link rel="stylesheet" href="style.css?v=2">
+    <link rel="stylesheet" href="simple.css?v=2">
 </head>
 <body>
     <!-- Three.js Canvas Container -->
@@ -68,6 +68,7 @@
                 </div>
                 <span class="eval-value" id="eval-value">0.00</span>
             </div>
+            <div class="ai-stats" id="ai-stats"></div>
 
             <div class="move-history-panel" id="move-history-panel">
                 <h3 class="panel-title" data-i18n="moveHistory">Move History</h3>
@@ -101,7 +102,60 @@
                     <span class="btn-text" data-i18n="settings">Settings</span>
                 </button>
             </div>
+
+            <nav class="sp-links">
+                <button class="sp-link" id="btn-about" data-i18n="about">About this research</button>
+                <button class="sp-link" id="btn-verify" data-i18n="verify">Rule check (perft)</button>
+            </nav>
         </aside>
+
+        <!-- About this research -->
+        <div class="sp-modal" id="about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
+            <div class="sp-modal-card">
+                <div class="sp-modal-head">
+                    <h3 id="about-title" data-i18n="aboutTitle">About this research</h3>
+                    <button class="sp-modal-close" data-close-modal="about-dialog" aria-label="Close">×</button>
+                </div>
+                <div class="sp-modal-body">
+                    <p data-i18n="aboutP1"></p>
+                    <p data-i18n="aboutP2"></p>
+                    <p data-i18n="aboutP3"></p>
+                    <p data-i18n="aboutP4"></p>
+                    <p class="sp-note" data-i18n="aboutP5"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rule verification (perft) -->
+        <div class="sp-modal" id="verify-dialog" role="dialog" aria-modal="true" aria-labelledby="verify-title">
+            <div class="sp-modal-card sp-modal-wide">
+                <div class="sp-modal-head">
+                    <h3 id="verify-title" data-i18n="verifyTitle">Rule check (perft)</h3>
+                    <button class="sp-modal-close" data-close-modal="verify-dialog" aria-label="Close">×</button>
+                </div>
+                <div class="sp-modal-body">
+                    <p data-i18n="verifyDesc"></p>
+                    <div class="verify-actions">
+                        <button class="control-btn sp-primary" id="verify-run"><span class="btn-text" data-i18n="verifyRun">Run check</span></button>
+                        <span class="verify-summary" id="verify-summary"></span>
+                    </div>
+                    <div class="verify-table-wrap">
+                        <table class="verify-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="verifyColPos">Position</th>
+                                    <th data-i18n="verifyColDepth">Depth</th>
+                                    <th data-i18n="verifyColExpected">Reference</th>
+                                    <th data-i18n="verifyColResult">Result</th>
+                                    <th data-i18n="verifyColTime">Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="verify-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- 2D Minimap (hidden by default; can be enabled in Settings) -->
         <div class="minimap-panel hidden" id="minimap-panel">
@@ -491,9 +545,9 @@
     }
     </script>
     <!-- Language System (must load before main.js) -->
-    <script src="lang.js?v=debug1"></script>
+    <script src="lang.js?v=2"></script>
     <!-- AI Engine -->
-    <script src="ai.js?v=debug1"></script>
-    <script type="module" src="main.js?v=debug1"></script>
+    <script src="ai.js?v=2"></script>
+    <script type="module" src="main.js?v=2"></script>
 </body>
 </html>
